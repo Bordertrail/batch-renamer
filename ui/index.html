@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';">
+<title>文件批量处理器</title>
+<style>/* APP_CSS */</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap toolbar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i></span>文件批量处理器</div>
+    <div class="local"><span aria-hidden="true"></span>本地处理</div>
+  </div>
+</header>
+<main class="wrap">
+  <section class="intro">
+    <h1>批量重命名</h1>
+    <p>统一文件名称和编号，预览后再应用到整批文件。</p>
+  </section>
+
+  <div class="workspace">
+    <aside class="settings">
+      <section class="card rule-card" aria-labelledby="rules-title">
+        <h2 id="rules-title">命名规则</h2>
+        <fieldset id="rule-fields">
+          <div class="form-grid">
+            <label>前缀<input id="prefix" type="text" value="001_" autocomplete="off" spellcheck="false"></label>
+            <label>文字后缀 <small>可选</small><input id="suffix" type="text" placeholder="例如 _成品" autocomplete="off" spellcheck="false"></label>
+          </div>
+          <div class="form-grid numbers">
+            <label>起始序号<input id="start" type="number" value="1" min="0" step="1" required></label>
+            <label>步长<input id="step" type="number" value="1" min="1" step="1" required></label>
+            <label>补零位数<input id="width" type="number" value="1" min="1" max="20" step="1" required></label>
+          </div>
+          <div class="sample">
+            <span>命名示例</span>
+            <code id="example">001_1.pdf、001_2.pdf、001_3.pdf</code>
+          </div>
+          <div class="sort-row">
+            <label for="order">编号顺序</label>
+            <select id="order">
+              <option value="asc">原文件名升序</option>
+              <option value="desc">原文件名降序</option>
+            </select>
+          </div>
+          <div class="checks">
+            <label><input id="keep-extension" type="checkbox" checked>保留扩展名</label>
+            <label><input id="recursive" type="checkbox">包含子文件夹</label>
+            <label><input id="include-hidden" type="checkbox">包含隐藏项目</label>
+          </div>
+        </fieldset>
+      </section>
+
+      <section class="card output-card" aria-labelledby="output-title">
+        <h2 id="output-title">保存方式</h2>
+        <fieldset id="output-fields">
+          <legend class="sr-only">选择保存方式</legend>
+          <div class="segments">
+            <label><input type="radio" name="mode" value="copy" checked><span>另存副本</span></label>
+            <label><input type="radio" name="mode" value="in_place"><span>原地改名</span></label>
+          </div>
+          <div id="copy-options">
+            <label class="output-name">新文件夹名称<input id="output-name" value="重命名结果" type="text" autocomplete="off" spellcheck="false"></label>
+            <div class="destination">
+              <div class="destination-text"><span>输出位置</span><div id="destination" title="">来源所在位置</div></div>
+              <button type="button" id="reset-destination" class="text-button" hidden>使用默认</button>
+              <button type="button" id="choose-destination" class="button compact">更改</button>
+            </div>
+          </div>
+          <p id="in-place-note" class="mode-note" hidden>在各文件当前所在位置改名。文件夹名保持原样。</p>
+        </fieldset>
+      </section>
+    </aside>
+
+    <div class="results">
+      <section class="card source-card" aria-labelledby="sources-title">
+        <div class="section-head">
+          <h2 id="sources-title">来源文件</h2>
+          <button type="button" class="text-button" id="clear-sources" hidden>清空</button>
+        </div>
+        <div class="dropzone" id="dropzone">
+          <div class="drop-copy"><span class="folder-box" aria-hidden="true"><i class="folder-icon"></i></span><div>
+            <strong>拖入文件或文件夹</strong>
+            <span>也可以从访达选择多个项目</span>
+          </div></div>
+          <div class="pickers">
+            <button type="button" id="add-files" class="button"><span aria-hidden="true">＋</span> 添加文件</button>
+            <button type="button" id="add-folders" class="button"><span aria-hidden="true">＋</span> 添加文件夹</button>
+          </div>
+        </div>
+        <ul id="source-list" class="source-list" aria-label="已选择的来源" hidden></ul>
+      </section>
+
+      <section class="card preview-card" aria-labelledby="preview-title">
+        <div class="section-head preview-head">
+          <div class="preview-heading"><h2 id="preview-title">重命名预览</h2><span id="preview-count" class="count" hidden></span></div>
+          <button type="button" id="refresh" class="text-button" hidden><span aria-hidden="true">↻</span> 重新预览</button>
+        </div>
+        <div class="table-scroll" id="table-scroll">
+          <table>
+            <colgroup><col class="origin-col"><col class="arrow-col"><col></colgroup>
+            <thead><tr><th scope="col">原文件名</th><th scope="col"><span class="sr-only">操作</span></th><th scope="col">新文件名</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+          <div class="empty" id="empty">
+            <span class="empty-icon" aria-hidden="true"><i></i><b>→</b></span>
+            <strong id="empty-title">还没有可预览的文件</strong>
+            <span id="empty-description">添加来源后，这里会显示改名前后的文件名。</span>
+          </div>
+        </div>
+        <div class="preview-bottom" id="preview-bottom" hidden>
+          <span id="preview-detail"></span>
+          <div class="pages" id="pages" hidden>
+            <button type="button" class="button compact" id="previous" aria-label="上一页">‹</button>
+            <span id="page-number"></span>
+            <button type="button" class="button compact" id="next" aria-label="下一页">›</button>
+          </div>
+        </div>
+        <div id="alert" role="alert" class="alert" hidden></div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="wrap actions">
+    <div class="action-message" aria-live="polite"><span id="status-icon" class="status-icon" aria-hidden="true"></span><div>
+      <strong id="status-title">等待添加文件</strong>
+      <span id="status-detail">选择来源后会自动生成预览。</span>
+    </div></div>
+    <div class="action-buttons">
+      <button type="button" id="reveal" class="button" hidden>在访达中打开 ↗</button>
+      <button type="button" id="apply" class="button primary" disabled>开始重命名 <span aria-hidden="true">→</span></button>
+    </div>
+  </div>
+</footer>
+
+<dialog id="confirm">
+  <form method="dialog">
+    <h2 id="confirm-title">确认重命名</h2>
+    <p id="confirm-detail"></p>
+    <div class="dialog-buttons">
+      <button class="button" value="cancel" autofocus>取消</button>
+      <button class="button primary" value="apply">确认处理</button>
+    </div>
+  </form>
+</dialog>
+<script>/* APP_JS */</script>
+</body>
+</html>
